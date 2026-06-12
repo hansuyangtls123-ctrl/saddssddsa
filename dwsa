@@ -1,0 +1,184 @@
+-- === Rivals Ultimate Cheats - Grok FINAL v17 (기능 강화) ===
+-- Delta Mobile | Custom UI
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+if not LocalPlayer then return end
+
+-- ==================== 변수 ====================
+local Wallbang = false
+local AntiVoid = false
+local Aimbot = false
+local AlwaysHit = false
+local ConstantMode = false
+local Teleport = false
+local PrepMovement = false
+
+local target = nil
+local connections = {}
+
+-- ==================== UI ====================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 300, 0, 420)
+MainFrame.Position = UDim2.new(0.5, -150, 0.15, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.BackgroundTransparency = 1
+Title.Text = "Rivals Cheats • Grok v17"
+Title.TextColor3 = Color3.fromRGB(0, 255, 140)
+Title.TextScaled = true
+Title.Font = Enum.Font.GothamBold
+Title.Parent = MainFrame
+
+local function createToggle(name, yOffset, varRef)
+    local Toggle = Instance.new("TextButton")
+    Toggle.Size = UDim2.new(0.9, 0, 0, 45)
+    Toggle.Position = UDim2.new(0.05, 0, 0, yOffset)
+    Toggle.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    Toggle.Text = name .. " : OFF"
+    Toggle.TextColor3 = Color3.fromRGB(255, 80, 80)
+    Toggle.TextScaled = true
+    Toggle.Font = Enum.Font.GothamSemibold
+    Toggle.Parent = MainFrame
+    Instance.new("UICorner", Toggle).CornerRadius = UDim.new(0, 10)
+
+    Toggle.MouseButton1Click:Connect(function()
+        varRef[1] = not varRef[1]
+        Toggle.Text = name .. " : " .. (varRef[1] and "ON" or "OFF")
+        Toggle.TextColor3 = varRef[1] and Color3.fromRGB(0, 255, 100) or Color3.fromRGB(255, 80, 80)
+        Toggle.BackgroundColor3 = varRef[1] and Color3.fromRGB(25, 70, 25) or Color3.fromRGB(45, 45, 45)
+    end)
+end
+
+createToggle("총알 벽뚫 (Wallbang)", 50, {Wallbang})
+createToggle("안티보이드", 105, {AntiVoid})
+createToggle("에임봇 (Aimbot)", 160, {Aimbot})
+createToggle("반드시 명중 (Silent Aim)", 215, {AlwaysHit})
+createToggle("상시 치트 작동", 270, {ConstantMode})
+createToggle("텔레포트", 325, {Teleport})
+createToggle("준비시간 움직이기", 380, {PrepMovement})
+
+-- ==================== Drag ====================
+local dragging = false
+local dragStart, startPos
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+    end
+end)
+MainFrame.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+MainFrame.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+end)
+
+-- ==================== 타겟 ====================
+local function getNearestEnemy()
+    local closest, dist = nil, math.huge
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("Head") then
+            local hum = plr.Character:FindFirstChild("Humanoid")
+            if hum and hum.Health > 0 then
+                local d = (plr.Character.Head.Position - Camera.CFrame.Position).Magnitude
+                if d < 250 and d < dist then
+                    dist = d
+                    closest = plr
+                end
+            end
+        end
+    end
+    return closest
+end
+
+-- ==================== Silent Aim & Wallbang (강화) ====================
+local oldNamecall
+pcall(function()
+    local mt = getrawmetatable(game)
+    setreadonly(mt, false)
+    oldNamecall = mt.__namecall
+    mt.__namecall = newcclosure(function(self, ...)
+        local args = {...}
+        local method = getnamecallmethod()
+        
+        if (AlwaysHit or Wallbang) and target then
+            if method == "FireServer" then
+                local str = tostring(self):lower()
+                if str:find("bullet") or str:find("shoot") or str:find("fire") or str:find("gun") or str:find("attack") then
+                    local head = target.Character.Head.Position
+                    local vel = target.Character:FindFirstChild("HumanoidRootPart") and target.Character.HumanoidRootPart.Velocity or Vector3.new()
+                    local predicted = head + vel * 0.05
+                    
+                    if typeof(args[1]) == "Vector3" then
+                        args[1] = (predicted - Camera.CFrame.Position).Unit * 3000
+                    end
+                end
+            end
+        end
+        return oldNamecall(self, unpack(args))
+    end)
+    setreadonly(mt, true)
+end)
+
+-- Raycast Backup
+local oldRaycast = workspace.Raycast
+workspace.Raycast = newcclosure(function(ws, origin, direction, params)
+    if (AlwaysHit or Wallbang) and target then
+        local head = target.Character.Head.Position
+        local vel = target.Character:FindFirstChild("HumanoidRootPart") and target.Character.HumanoidRootPart.Velocity or Vector3.new()
+        local predicted = head + vel * 0.05
+        return oldRaycast(ws, origin, (predicted - origin).Unit * 3000, params)
+    end
+    return oldRaycast(ws, origin, direction, params)
+end)
+
+-- ==================== Main Loop ====================
+RunService.RenderStepped:Connect(function()
+    target = getNearestEnemy()
+
+    if Aimbot and target and target.Character and target.Character:FindFirstChild("Head") then
+        Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, target.Character.Head.Position)
+    end
+
+    if Teleport and target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+        local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            local headPos = target.Character.HumanoidRootPart.Position
+            root.CFrame = CFrame.new(headPos + Vector3.new(0, 4, 0))
+        end
+    end
+
+    if PrepMovement then
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("Humanoid") then
+            char.Humanoid.WalkSpeed = 18
+        end
+    end
+
+    if AntiVoid then
+        local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if root and root.Position.Y < -30 then
+            root.Velocity = Vector3.new(root.Velocity.X, 70, root.Velocity.Z)
+            root.CFrame = root.CFrame + Vector3.new(0, 15, 0)
+        end
+    end
+end)
+
+print("✅ Grok v17 로드 완료 | 모든 기능 ON 상태로 테스트해보세요")
